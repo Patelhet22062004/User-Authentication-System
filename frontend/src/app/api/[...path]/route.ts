@@ -1,60 +1,31 @@
 import { type NextRequest, NextResponse } from "next/server";
 
-async function proxyToBackend(
-  request: NextRequest,
-  context: { params: Promise<{ path: string[] }> },
-) {
-  const { path } = await context.params;
-  const backendBase = (process.env.BACKEND_INTERNAL_URL || "http://127.0.0.1:8000").replace(
-    /\/+$/,
-    "",
-  );
-  const targetUrl = `${backendBase}/api/${path.join("/")}${request.nextUrl.search}`;
+const BACKEND_URL = process.env.BACKEND_INTERNAL_URL ?? "http://127.0.0.1:8000";
+
+async function handler(request: NextRequest, { params }: { params: Promise<{ path: string[] }> }) {
+  const { path } = await params;
+  const url = `${BACKEND_URL}/api/${path.join("/")}${request.nextUrl.search}`;
 
   const headers = new Headers();
-  for (const name of ["accept", "authorization", "content-type", "cookie"]) {
+  for (const name of ["content-type", "cookie", "authorization"]) {
     const value = request.headers.get(name);
-    if (value) {
-      headers.set(name, value);
-    }
+    if (value) headers.set(name, value);
   }
 
-  const hasBody = request.method !== "GET" && request.method !== "HEAD";
-  const body = hasBody ? await request.text() : undefined;
+  const body = ["GET", "HEAD"].includes(request.method) ? undefined : await request.text();
 
-  let upstream: Response;
   try {
-    upstream = await fetch(targetUrl, {
-      method: request.method,
-      headers,
-      body: body || undefined,
-      redirect: "manual",
-    });
+    const res = await fetch(url, { method: request.method, headers, body });
+
+    const response = new NextResponse(await res.text(), { status: res.status });
+    response.headers.set("content-type", res.headers.get("content-type") ?? "application/json");
+    for (const cookie of res.headers.getSetCookie()) {
+      response.headers.append("set-cookie", cookie);
+    }
+    return response;
   } catch {
-    return NextResponse.json(
-      { error: { code: "BAD_GATEWAY", message: "Backend service unavailable" } },
-      { status: 502 },
-    );
+    return NextResponse.json({ error: { message: "Backend is not reachable" } }, { status: 502 });
   }
-
-  const responseHeaders = new Headers();
-  const contentType = upstream.headers.get("content-type");
-  if (contentType) {
-    responseHeaders.set("content-type", contentType);
-  }
-  for (const cookie of upstream.headers.getSetCookie()) {
-    responseHeaders.append("set-cookie", cookie);
-  }
-
-  return new NextResponse(await upstream.text(), {
-    status: upstream.status,
-    headers: responseHeaders,
-  });
 }
 
-export const GET = proxyToBackend;
-export const POST = proxyToBackend;
-export const PUT = proxyToBackend;
-export const PATCH = proxyToBackend;
-export const DELETE = proxyToBackend;
-export const OPTIONS = proxyToBackend;
+export { handler as GET, handler as POST, handler as PUT, handler as PATCH, handler as DELETE };

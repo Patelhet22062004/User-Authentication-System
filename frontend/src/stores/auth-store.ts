@@ -3,7 +3,7 @@
 import { create } from "zustand";
 
 import { apiFetch } from "@/lib/api";
-import type { AuthResponse, MessageResponse, User } from "@/lib/types";
+import type { AuthResponse, User } from "@/lib/types";
 
 interface AuthState {
   user: User | null;
@@ -21,48 +21,35 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   isInitialized: false,
 
   initSession: async () => {
-    if (get().isInitialized || get().isLoading) {
-      return;
-    }
+    if (get().isInitialized || get().isLoading) return;
+
     set({ isLoading: true });
     try {
       const user = await apiFetch<User>("/api/auth/me");
-      set({ user, isLoading: false, isInitialized: true });
+      set({ user });
     } catch {
-      set({ user: null, isLoading: false, isInitialized: true });
+      set({ user: null });
     }
+    set({ isLoading: false, isInitialized: true });
   },
 
-  login: async (email: string, password: string) => {
-    set({ isLoading: true });
-    try {
-      const data = await apiFetch<AuthResponse>("/api/auth/login", {
-        method: "POST",
-        body: JSON.stringify({ email, password }),
-      });
-      set({ user: data.user, isLoading: false, isInitialized: true });
-    } catch (err) {
-      set({ isLoading: false });
-      throw err;
-    }
+  login: async (email, password) => {
+    const data = await apiFetch<AuthResponse>("/api/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ email, password }),
+    });
+    set({ user: data.user, isInitialized: true });
   },
 
-  register: async (name: string, email: string, password: string) => {
-    set({ isLoading: true });
-    try {
-      await apiFetch<User>("/api/auth/register", {
-        method: "POST",
-        body: JSON.stringify({ name, email, password }),
-      });
-      set({ isLoading: false });
-    } catch (err) {
-      set({ isLoading: false });
-      throw err;
-    }
+  register: async (name, email, password) => {
+    await apiFetch("/api/auth/register", {
+      method: "POST",
+      body: JSON.stringify({ name, email, password }),
+    });
   },
 
   logout: async () => {
-    await apiFetch<MessageResponse>("/api/auth/logout", { method: "POST" });
-    set({ user: null, isInitialized: true });
+    await apiFetch("/api/auth/logout", { method: "POST" });
+    set({ user: null });
   },
 }));

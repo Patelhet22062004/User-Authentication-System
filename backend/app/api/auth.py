@@ -39,12 +39,18 @@ def _set_auth_cookies(response: Response, session: AuthResponse) -> None:
     )
 
 
+def _get_refresh_token(request: Request, payload: RefreshRequest | None) -> str | None:
+    if payload and payload.refresh_token:
+        return payload.refresh_token
+    return request.cookies.get("refresh_token")
+
+
 @router.post("/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
 def register(payload: RegisterRequest, db: Session = Depends(get_db)) -> UserResponse:
     return AuthService(db).register(payload)
 
 
-@router.post("/login", response_model=AuthResponse, status_code=status.HTTP_200_OK)
+@router.post("/login", response_model=AuthResponse)
 def login(
     payload: LoginRequest,
     response: Response,
@@ -55,33 +61,33 @@ def login(
     return session
 
 
-@router.post("/refresh", response_model=AuthResponse, status_code=status.HTTP_200_OK)
+@router.post("/refresh", response_model=AuthResponse)
 def refresh_token(
     request: Request,
     response: Response,
     payload: RefreshRequest | None = None,
     db: Session = Depends(get_db),
 ) -> AuthResponse:
-    raw_token = (payload.refresh_token if payload else None) or request.cookies.get("refresh_token")
+    raw_token = _get_refresh_token(request, payload)
     session = AuthService(db).refresh(raw_token)
     _set_auth_cookies(response, session)
     return session
 
 
-@router.post("/logout", response_model=MessageResponse, status_code=status.HTTP_200_OK)
+@router.post("/logout", response_model=MessageResponse)
 def logout(
     request: Request,
     response: Response,
     payload: RefreshRequest | None = None,
     db: Session = Depends(get_db),
 ) -> MessageResponse:
-    raw_token = (payload.refresh_token if payload else None) or request.cookies.get("refresh_token")
+    raw_token = _get_refresh_token(request, payload)
     AuthService(db).logout(raw_token)
     response.delete_cookie("access_token", path="/")
     response.delete_cookie("refresh_token", path="/")
     return MessageResponse(message="Logged out successfully")
 
 
-@router.get("/me", response_model=UserResponse, status_code=status.HTTP_200_OK)
+@router.get("/me", response_model=UserResponse)
 def get_me(current_user: User = Depends(get_current_user)) -> UserResponse:
     return UserResponse.model_validate(current_user)

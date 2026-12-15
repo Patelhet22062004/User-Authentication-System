@@ -6,7 +6,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { useForm } from "react-hook-form";
 
-import { ApiError } from "@/lib/api";
 import { type LoginInput, loginSchema } from "@/lib/schemas";
 import { useAuthStore } from "@/stores/auth-store";
 
@@ -17,7 +16,7 @@ function LoginForm() {
   const [serverError, setServerError] = useState<string | null>(null);
 
   const registered = searchParams.get("registered") === "1";
-  const nextPath = searchParams.get("next") || "/dashboard";
+  const nextPath = searchParams.get("next") ?? "/dashboard";
 
   const {
     register,
@@ -33,28 +32,26 @@ function LoginForm() {
       await login(values.email, values.password);
       router.push(nextPath.startsWith("/") ? nextPath : "/dashboard");
     } catch (err) {
-      setServerError(
-        err instanceof ApiError ? err.message : "Invalid email or password",
-      );
+      setServerError((err as Error).message);
     }
   };
 
   return (
     <main className="flex min-h-screen items-center justify-center px-4">
-      <div className="w-full max-w-md rounded-xl border border-zinc-200 bg-white p-8 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+      <div className="w-full max-w-md rounded-xl border border-zinc-200 bg-white p-8 shadow-sm">
         <h1 className="text-2xl font-bold">Sign in</h1>
-        <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+        <p className="mt-1 text-sm text-zinc-600">
           Enter your email and password to continue.
         </p>
 
         {registered && (
-          <p className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">
+          <p className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
             Registration successful. You can now sign in.
           </p>
         )}
 
         {serverError && (
-          <p className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200">
+          <p className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
             {serverError}
           </p>
         )}
@@ -68,7 +65,7 @@ function LoginForm() {
               id="email"
               type="email"
               placeholder="you@example.com"
-              className="mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950"
+              className="mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm"
               {...register("email")}
             />
             {errors.email && (
@@ -84,7 +81,7 @@ function LoginForm() {
               id="password"
               type="password"
               placeholder="••••••••"
-              className="mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950"
+              className="mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm"
               {...register("password")}
             />
             {errors.password && (
@@ -95,13 +92,13 @@ function LoginForm() {
           <button
             type="submit"
             disabled={isSubmitting}
-            className="w-full rounded-lg bg-zinc-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-zinc-800 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900"
+            className="w-full rounded-lg bg-zinc-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-zinc-800 disabled:opacity-50"
           >
             {isSubmitting ? "Signing in..." : "Sign In"}
           </button>
         </form>
 
-        <p className="mt-6 text-center text-sm text-zinc-600 dark:text-zinc-400">
+        <p className="mt-6 text-center text-sm text-zinc-600">
           Don&apos;t have an account?{" "}
           <Link href="/register" className="font-medium underline">
             Register
